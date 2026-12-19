@@ -10,7 +10,7 @@ def create_app() -> FastAPI:
     s.assert_production_safe()
     app = FastAPI(
         title=s.app_name,
-        version="0.2.0",
+        version="0.3.0",
         openapi_url=f"{s.api_prefix}/openapi.json",
         docs_url=f"{s.api_prefix}/docs",
     )

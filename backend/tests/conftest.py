@@ -1,6 +1,7 @@
 """Tests run against a real PostgreSQL database, migrated with Alembic."""
 
 import os
+import tempfile
 import uuid
 
 import pytest
@@ -15,6 +16,7 @@ TEST_URL = os.environ.get(
 )
 os.environ["STUDIO_DATABASE_URL"] = TEST_URL
 os.environ["STUDIO_ENVIRONMENT"] = "test"
+os.environ.setdefault("STUDIO_STORAGE_ROOT", tempfile.mkdtemp(prefix="studio-test-"))
 
 from app.api.v1.assistant import get_limiter  # noqa: E402
 from app.api.v1.gateway_dep import get_transport_factory  # noqa: E402

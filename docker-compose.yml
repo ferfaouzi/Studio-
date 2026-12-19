@@ -1,4 +1,4 @@
-# Phase 1 stack: API + PostgreSQL + Redis. Execution workers and sandbox arrive in phase 3.
+# API + Celery execution worker + PostgreSQL + Redis.
 services:
   postgres:
     image: postgres:16-alpine
@@ -28,10 +28,32 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
+    environment:
+      STUDIO_STORAGE_ROOT: /data
+    volumes: [storage:/data]
     read_only: true
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]
 
+  worker:
+    build: ./backend
+    env_file: .env
+    environment:
+      STUDIO_STORAGE_ROOT: /data
+      STUDIO_SANDBOX_BACKEND: local
+    # Runs as root only to create a network namespace per run and drop each generated
+    # project to uid 65534; projects never see the Docker socket or the worker's secrets.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN, SETUID, SETGID, CHOWN, FOWNER, KILL]
+    command: [".venv/bin/celery", "-A", "app.worker", "worker", "--concurrency", "2",
+              "--loglevel", "info"]
+    volumes: [storage:/data]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
 volumes:
   pgdata:
   redisdata:
+  storage:

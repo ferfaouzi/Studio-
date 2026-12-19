@@ -51,14 +51,14 @@ de l'extraire plus tard en microservice.
 | `projects` | projets, versions, fichiers | 1 (modèle + CRUD) ✅, 6 |
 | `ai_gateway` | adaptateurs fournisseurs, routage, repli, coût, santé | 2 ✅ |
 | `assistant` | conversations, messages, mémoire, streaming | 2 (chat + SSE) ✅, 5 |
-| `execution` | planificateur, orchestrateur, sandbox, tests, réparation | 3 |
+| `execution` | planificateur, orchestrateur, sandbox, tests, réparation | 3 ✅ |
 | `builder` | génération et compilation d'apps | 7 |
 | `studios` | document, image, musique, vidéo, ingénierie, recherche | 8–9 |
 | `agents` | agents spécialisés, permissions, limites | 9 |
 | `sync` | synchronisation hors ligne | 4 |
 | `audit` | journal de sécurité, usage | 1 ✅ |
 
-## 3. Moteur d'exécution autonome (phase 3)
+## 3. Moteur d'exécution autonome (phase 3 ✅)
 
 Les 18 composants demandés se regroupent en 6 services réels :
 

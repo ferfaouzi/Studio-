@@ -1,7 +1,7 @@
 # ALL-IN-ONE AI STUDIO 2027
 
 Plateforme d'IA universelle : Android, Windows, Web, backend FastAPI, moteur d'exécution
-autonome. Développement par phases ; voir [phase 1](docs/PHASE1_REPORT.md), [phase 2](docs/PHASE2_REPORT.md).
+autonome. Développement par phases ; voir [phase 1](docs/PHASE1_REPORT.md), [phase 2](docs/PHASE2_REPORT.md), [phase 3](docs/PHASE3_REPORT.md).
 
 ## État
 
@@ -9,7 +9,7 @@ autonome. Développement par phases ; voir [phase 1](docs/PHASE1_REPORT.md), [ph
 |---|---|---|
 | 1 | Architecture, dépôt, structure, base de données | ✅ terminée |
 | 2 | Socle backend et AI Gateway | ✅ terminée |
-| 3 | Moteur d'exécution autonome et sandbox | à venir |
+| 3 | Moteur d'exécution autonome et sandbox | ✅ terminée |
 | 4 | Interface Android et mode invité | à venir |
 | 5–12 | Assistant, projets, studios, Windows, Web, mise en production | à venir |
 
@@ -19,7 +19,7 @@ Avec Docker :
 
 ```bash
 cp .env.example .env   # remplir STUDIO_JWT_SECRET et STUDIO_ENCRYPTION_KEY
-docker compose up --build
+docker compose up --build   # API + worker d'exécution + PostgreSQL + Redis
 # http://localhost:8000/api/v1/docs
 ```
 
@@ -30,6 +30,7 @@ cd backend
 uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
+uv run celery -A app.worker worker   # ou STUDIO_EXECUTION_INLINE=true sans worker
 uv run pytest
 ```
 

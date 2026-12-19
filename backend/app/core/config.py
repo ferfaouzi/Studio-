@@ -38,6 +38,11 @@ class Settings(BaseSettings):
         "(Arabic, Tunisian Arabic, French or English). Be accurate; say when you are unsure."
     )
     assistant_history_messages: int = 40
+
+    storage_root: str = "./storage_data"
+    sandbox_backend: str = Field(default="auto", pattern="^(auto|local|docker)$")
+    execution_inline: bool = False  # run tasks in-process instead of Celery (dev/tests)
+    max_repair_attempts: int = Field(default=2, ge=0, le=5)
     cors_origins: list[str] = ["http://localhost:3000"]
 
     def assert_production_safe(self) -> None:

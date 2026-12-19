@@ -42,7 +42,7 @@ def health(db: DbSession, response: Response) -> dict:
     return {
         "status": "ok" if ok else "degraded",
         "checks": checks,
-        "version": "0.2.0",
+        "version": "0.3.0",
         "environment": get_settings().environment,
     }
 
