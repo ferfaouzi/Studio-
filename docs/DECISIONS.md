@@ -14,6 +14,8 @@ Versions figées dans `backend/uv.lock`, vérifiées sur PyPI le 19/12/2026.
 | Auth invité | appareil + secret haché + JWT | pas de compte obligatoire, révocable par appareil |
 | Chiffrement colonnes | Fernet (cryptography 51) | simple, authentifié ; rotation via MultiFernet plus tard |
 | Outillage | uv, ruff, pytest | rapide, reproductible |
+| App mobile | Flutter 3.50.3, provider, sqflite, flutter_secure_storage, http | état simple, SQLite hors ligne, Keystore pour le jeton ; le code vit dans `android/` et recevra la plateforme Windows en phase 10 |
+| Signature APK | clé debug pour l'instant | aucune clé de publication n'existe ; une clé release (hors dépôt, secret CI) sera ajoutée avant toute distribution |
 
 ## Limites connues, dites honnêtement
 

@@ -10,7 +10,7 @@ autonome. Développement par phases ; voir [phase 1](docs/PHASE1_REPORT.md), [ph
 | 1 | Architecture, dépôt, structure, base de données | ✅ terminée |
 | 2 | Socle backend et AI Gateway | ✅ terminée |
 | 3 | Moteur d'exécution autonome et sandbox | ✅ terminée |
-| 4 | Interface Android et mode invité | à venir |
+| 4 | Interface Android et mode invité | ✅ terminée |
 | 5–12 | Assistant, projets, studios, Windows, Web, mise en production | à venir |
 
 ## Démarrer
