@@ -1,0 +1,52 @@
+# ALL-IN-ONE AI STUDIO 2027
+
+Plateforme d'IA universelle : Android, Windows, Web, backend FastAPI, moteur d'exécution
+autonome. Développement par phases ; voir [docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md).
+
+## État
+
+| Phase | Contenu | État |
+|---|---|---|
+| 1 | Architecture, dépôt, structure, base de données | ✅ terminée |
+| 2 | Socle backend et AI Gateway | à venir |
+| 3 | Moteur d'exécution autonome et sandbox | à venir |
+| 4 | Interface Android et mode invité | à venir |
+| 5–12 | Assistant, projets, studios, Windows, Web, mise en production | à venir |
+
+## Démarrer
+
+Avec Docker :
+
+```bash
+cp .env.example .env   # remplir STUDIO_JWT_SECRET et STUDIO_ENCRYPTION_KEY
+docker compose up --build
+# http://localhost:8000/api/v1/docs
+```
+
+Sans Docker (PostgreSQL et Redis installés) :
+
+```bash
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload
+uv run pytest
+```
+
+## Structure
+
+```
+backend/          API FastAPI (monolithe modulaire), modèles, migrations, tests
+android/          app Flutter (phase 4)
+windows/          Flutter Desktop + Worker local (phase 10)
+web/              Next.js (phase 11)
+ai_gateway/ ai_providers/ agents/ execution_engine/ sandbox/ local_models/
+database/ storage/ tests/ scripts/ deployment/ docs/
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Décisions techniques](docs/DECISIONS.md)
+
+Aucune clé d'API n'est jamais incluse dans ce dépôt ni dans les applications clientes.
