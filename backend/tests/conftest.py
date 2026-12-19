@@ -16,9 +16,12 @@ TEST_URL = os.environ.get(
 os.environ["STUDIO_DATABASE_URL"] = TEST_URL
 os.environ["STUDIO_ENVIRONMENT"] = "test"
 
+from app.api.v1.assistant import get_limiter  # noqa: E402
+from app.api.v1.gateway_dep import get_transport_factory  # noqa: E402
 from app.db.base import Base  # noqa: E402
-from app.db.session import get_db  # noqa: E402
+from app.db.session import get_session_factory  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.services.ratelimit import RateLimiter  # noqa: E402
 
 
 def alembic_cfg(url: str) -> Config:
@@ -54,22 +57,31 @@ def _clean_session(engine):
 
 
 @pytest.fixture
-def client(engine, db):
+def redis_client():
+    import redis
+
+    r = redis.Redis.from_url(os.environ.get("STUDIO_TEST_REDIS_URL", "redis://localhost:6379/15"))
+    r.flushdb()
+    yield r
+    r.flushdb()
+    r.close()
+
+
+@pytest.fixture
+def providers():
+    """Maps provider slug -> fake server. Tests register fakes here."""
+    return {}
+
+
+@pytest.fixture
+def client(engine, db, redis_client, providers):
     app = create_app()
-    Session = sessionmaker(bind=engine, expire_on_commit=False)
-
-    def _get_db():
-        s = Session()
-        try:
-            yield s
-            s.commit()
-        except Exception:
-            s.rollback()
-            raise
-        finally:
-            s.close()
-
-    app.dependency_overrides[get_db] = _get_db
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    app.dependency_overrides[get_session_factory] = lambda: factory
+    app.dependency_overrides[get_limiter] = lambda: RateLimiter(redis_client)
+    app.dependency_overrides[get_transport_factory] = lambda: (
+        lambda p: providers[p.slug].transport if p.slug in providers else None
+    )
     with TestClient(app) as c:
         yield c
 
@@ -87,3 +99,8 @@ def register(client, platform="android", locale="fr"):
     data = r.json()
     data["headers"] = {"Authorization": f"Bearer {data['access_token']}"}
     return data
+
+
+def make_admin(engine, user_id):
+    with engine.begin() as c:
+        c.execute(text("update users set is_admin = true where id = :i"), {"i": user_id})

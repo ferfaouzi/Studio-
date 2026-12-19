@@ -49,8 +49,8 @@ de l'extraire plus tard en microservice.
 |---|---|---|
 | `identity` | utilisateurs, invités, appareils, abonnements | 1 ✅ |
 | `projects` | projets, versions, fichiers | 1 (modèle + CRUD) ✅, 6 |
-| `ai_gateway` | adaptateurs fournisseurs, routage, repli, coût, santé | 2 |
-| `assistant` | conversations, messages, mémoire, streaming | 5 |
+| `ai_gateway` | adaptateurs fournisseurs, routage, repli, coût, santé | 2 ✅ |
+| `assistant` | conversations, messages, mémoire, streaming | 2 (chat + SSE) ✅, 5 |
 | `execution` | planificateur, orchestrateur, sandbox, tests, réparation | 3 |
 | `builder` | génération et compilation d'apps | 7 |
 | `studios` | document, image, musique, vidéo, ingénierie, recherche | 8–9 |

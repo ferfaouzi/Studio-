@@ -1,10 +1,12 @@
 import time
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Response, status
-from sqlalchemy import text
+from fastapi import APIRouter, Depends, Response, status
+from sqlalchemy import func, select, text
 
-from app.api.deps import DbSession
+from app.api.deps import DbSession, require_admin
 from app.core.config import get_settings
+from app.models import AIProvider, Conversation, Device, Message, Project, UsageLog, User
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -40,6 +42,41 @@ def health(db: DbSession, response: Response) -> dict:
     return {
         "status": "ok" if ok else "degraded",
         "checks": checks,
-        "version": "0.1.0",
+        "version": "0.2.0",
         "environment": get_settings().environment,
+    }
+
+
+@router.get("/metrics", dependencies=[Depends(require_admin)])
+def metrics(db: DbSession) -> dict:
+    """Counts and last-24h AI usage, read from the database."""
+    since = datetime.now(UTC) - timedelta(hours=24)
+    usage = db.execute(
+        select(
+            func.count(),
+            func.coalesce(func.sum(UsageLog.input_tokens), 0),
+            func.coalesce(func.sum(UsageLog.output_tokens), 0),
+            func.coalesce(func.sum(UsageLog.cost_usd), 0),
+        ).where(UsageLog.created_at >= since)
+    ).one()
+    count = lambda m: db.scalar(select(func.count()).select_from(m))  # noqa: E731
+    return {
+        "users": count(User),
+        "guest_users": db.scalar(
+            select(func.count()).select_from(User).where(User.is_guest.is_(True))
+        ),
+        "devices": count(Device),
+        "projects": count(Project),
+        "conversations": count(Conversation),
+        "messages": count(Message),
+        "providers": [
+            {"slug": p.slug, "enabled": p.enabled, "health": p.health}
+            for p in db.scalars(select(AIProvider))
+        ],
+        "ai_last_24h": {
+            "requests": usage[0],
+            "input_tokens": usage[1],
+            "output_tokens": usage[2],
+            "cost_usd": str(usage[3]),
+        },
     }

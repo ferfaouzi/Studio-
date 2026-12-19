@@ -1,14 +1,14 @@
 # ALL-IN-ONE AI STUDIO 2027
 
 Plateforme d'IA universelle : Android, Windows, Web, backend FastAPI, moteur d'exécution
-autonome. Développement par phases ; voir [docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md).
+autonome. Développement par phases ; voir [phase 1](docs/PHASE1_REPORT.md), [phase 2](docs/PHASE2_REPORT.md).
 
 ## État
 
 | Phase | Contenu | État |
 |---|---|---|
 | 1 | Architecture, dépôt, structure, base de données | ✅ terminée |
-| 2 | Socle backend et AI Gateway | à venir |
+| 2 | Socle backend et AI Gateway | ✅ terminée |
 | 3 | Moteur d'exécution autonome et sandbox | à venir |
 | 4 | Interface Android et mode invité | à venir |
 | 5–12 | Assistant, projets, studios, Windows, Web, mise en production | à venir |
@@ -48,5 +48,6 @@ database/ storage/ tests/ scripts/ deployment/ docs/
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Décisions techniques](docs/DECISIONS.md)
+- [AI Gateway : configuration des fournisseurs](docs/AI_GATEWAY.md)
 
 Aucune clé d'API n'est jamais incluse dans ce dépôt ni dans les applications clientes.

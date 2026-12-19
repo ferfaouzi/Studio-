@@ -1,6 +1,8 @@
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -17,8 +19,13 @@ def get_sessionmaker() -> sessionmaker[Session]:
     return sessionmaker(bind=get_engine(), expire_on_commit=False)
 
 
-def get_db() -> Iterator[Session]:
-    db = get_sessionmaker()()
+def get_session_factory() -> sessionmaker[Session]:
+    """Dependency (overridable in tests). Streaming endpoints open their own session with it."""
+    return get_sessionmaker()
+
+
+def get_db(factory: Annotated[sessionmaker, Depends(get_session_factory)]) -> Iterator[Session]:
+    db = factory()
     try:
         yield db
         db.commit()

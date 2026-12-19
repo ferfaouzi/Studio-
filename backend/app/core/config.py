@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     encryption_key: SecretStr = SecretStr("ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE=")
 
     guest_daily_cloud_requests: int = 50
+    rate_limit_per_minute: int = 30
+
+    gateway_max_attempts: int = Field(default=2, ge=1, le=5)
+    gateway_backoff_seconds: float = 0.5
+    assistant_system_prompt: str = (
+        "You are the assistant of ALL-IN-ONE AI STUDIO. Answer in the user's language "
+        "(Arabic, Tunisian Arabic, French or English). Be accurate; say when you are unsure."
+    )
+    assistant_history_messages: int = 40
     cors_origins: list[str] = ["http://localhost:3000"]
 
     def assert_production_safe(self) -> None:
