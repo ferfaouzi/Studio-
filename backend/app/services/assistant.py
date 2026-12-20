@@ -181,6 +181,10 @@ def enforce_limits(user: User, limiter: RateLimiter) -> bool:
             "rate limit exceeded",
             headers={"Retry-After": str(retry)},
         )
+    if s.global_daily_cloud_requests and (
+        limiter.cloud_used_today_all() >= s.global_daily_cloud_requests
+    ):
+        return True  # server-wide budget spent: local models only
     return user.is_guest and limiter.cloud_used_today(user.id) >= s.guest_daily_cloud_requests
 
 

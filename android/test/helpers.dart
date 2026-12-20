@@ -23,6 +23,9 @@ class FakeBackend {
   bool deleted = false;
   String health = 'ok'; // ok | degraded | html
   int tokenFailures = 0;
+  final downHosts = <String>{};
+  String? discoveryAnswer;
+  bool registerConflictOnce = false;
   final messages = <Map<String, dynamic>>[];
   final memories = <Map<String, dynamic>>[];
   int _ids = 0;
@@ -54,13 +57,20 @@ class FakeBackend {
         requests.add(req);
         final text = utf8.decode(await body.toBytes(), allowMalformed: true);
         bodies.add(text);
-        if (!up) throw http.ClientException('connection refused');
+        if (!up || downHosts.contains(req.url.host)) {
+          throw http.ClientException('connection refused');
+        }
         final path = req.url.path;
         final method = req.method;
         http.StreamedResponse json(Object? o, [int status = 200]) => http.StreamedResponse(
             Stream.value(o == null ? <int>[] : utf8.encode(jsonEncode(o))), status,
             headers: {'content-type': 'application/json'});
         Map<String, dynamic> b() => text.isEmpty ? {} : jsonDecode(text) as Map<String, dynamic>;
+        if (path.endsWith('/server.json')) {
+          return discoveryAnswer == null
+              ? json({'detail': 'not found'}, 404)
+              : json({'url': discoveryAnswer});
+        }
         if (path.endsWith('/admin/health')) {
           if (health == 'html') {
             return http.StreamedResponse(Stream.value(utf8.encode('<html>router</html>')), 200);
@@ -71,9 +81,16 @@ class FakeBackend {
               'checks': {'database': {'status': 'error'}, 'redis': {'status': 'ok'}}
             }, 503);
           }
-          return json({'status': 'ok', 'version': '0.5.0', 'checks': {'database': {'status': 'ok'}}});
+          return json({
+            'status': 'ok', 'version': '0.6.0', 'ai': {'models_available': 3},
+            'checks': {'database': {'status': 'ok'}}
+          });
         }
         if (path.endsWith('/devices/register')) {
+          if (registerConflictOnce) {
+            registerConflictOnce = false;
+            return json({'detail': 'installation already registered'}, 409);
+          }
           return json({
             'user_id': 'u1', 'device_id': 'd1', 'device_secret': 's3cret',
             'access_token': 'tok', 'guest': true, 'notice': '...'
@@ -157,7 +174,7 @@ class FakeBackend {
 }
 
 Future<AppState> makeApp(FakeBackend backend,
-    {MemorySecretStore? secrets, FilePickFn? pick}) async {
+    {MemorySecretStore? secrets, FilePickFn? pick, bool discovery = false}) async {
   sqfliteFfiInit();
   // A fresh file per app: sqflite shares one in-memory database across opens.
   final dir = Directory.systemTemp.createTempSync('studio-test-');
@@ -168,6 +185,7 @@ Future<AppState> makeApp(FakeBackend backend,
     api: ApiClient(baseUrl: 'http://server', client: backend.client),
     watchNetwork: false,
     pickFiles: pick ?? () async => [],
+    discoveryEnabled: discovery,
   );
 }
 

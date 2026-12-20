@@ -20,6 +20,7 @@ class AppState extends ChangeNotifier {
     required this.api,
     this.watchNetwork = true,
     this.pickFiles = pickWithSystemDialog,
+    this.discoveryEnabled = true,
   });
 
   final LocalDb db;
@@ -27,6 +28,7 @@ class AppState extends ChangeNotifier {
   final ApiClient api;
   final bool watchNetwork;
   final FilePickFn pickFiles;
+  final bool discoveryEnabled;
 
   String lang = 'fr';
   bool dark = true;
@@ -49,8 +51,15 @@ class AppState extends ChangeNotifier {
   Future<void>? _inFlight;
   int _failures = 0;
 
-  /// The emulator reaches the PC through 10.0.2.2; a real phone has no default server.
-  static const defaultServer = kDebugMode ? 'http://10.0.2.2:8000' : '';
+  /// The cloud server, built into release APKs by the deploy workflow
+  /// (--dart-define=STUDIO_SERVER_URL=https://...). Debug builds on the emulator use the PC.
+  static const defaultServer = String.fromEnvironment('STUDIO_SERVER_URL',
+      defaultValue: kDebugMode ? 'http://10.0.2.2:8000' : '');
+
+  /// True once the user typed an address; then the app never replaces it by itself.
+  bool customServer = false;
+  int? aiModels;
+  bool _discoveryTried = false;
   static const _pingOnline = Duration(seconds: 20);
 
   /// Retry delay after failures: 3 s, 6 s, 12 s, 24 s, then every 60 s.
@@ -61,7 +70,9 @@ class AppState extends ChangeNotifier {
     lang = await db.get('lang') ?? 'fr';
     dark = (await db.get('dark') ?? '1') == '1';
     forcedOffline = await db.get('forced_offline') == '1';
-    api.baseUrl = await db.get('server') ?? defaultServer;
+    final saved = await db.get('server');
+    customServer = saved != null && saved != defaultServer;
+    api.baseUrl = saved ?? defaultServer;
     api.onNetworkError = () => unawaited(checkConnection());
     // First launch: a random installation id, generated on the device.
     var installation = await secrets.read('installation_id');
@@ -94,6 +105,9 @@ class AppState extends ChangeNotifier {
       p = Probe(ConnStatus.noInternet);
     } else {
       p = await api.probe();
+      if (p.status != ConnStatus.online && p.status != ConnStatus.noInternet) {
+        p = await _tryDiscovery(p);
+      }
       if (p.status == ConnStatus.online) {
         try {
           await ensureDevice();
@@ -118,11 +132,31 @@ class AppState extends ChangeNotifier {
     statusDetail = p.detail;
     latencyMs = p.latencyMs;
     serverVersion = p.version ?? serverVersion;
+    if (p.status == ConnStatus.online) aiModels = p.aiModels;
     lastCheck = DateTime.now();
     _failures = online || forcedOffline ? 0 : _failures + 1;
     notifyListeners();
     if (online && (!wasOnline || pendingDrafts > 0)) unawaited(flushDrafts());
     _schedule();
+  }
+
+  /// The built-in server did not answer: ask the published release where the server is now
+  /// (it may have moved). Only for the built-in address, once per launch, HTTPS only.
+  Future<Probe> _tryDiscovery(Probe failed) async {
+    if (customServer || _discoveryTried || !discoveryEnabled) return failed;
+    _discoveryTried = true;
+    final found = await api.discover();
+    if (found == null || found == api.baseUrl) return failed;
+    final old = api.baseUrl;
+    api.baseUrl = found;
+    final p = await api.probe();
+    if (p.status != ConnStatus.online) {
+      api.baseUrl = old;
+      return failed;
+    }
+    await db.set('server', found);
+    await _forgetDevice(); // registered on the old server, if at all
+    return p;
   }
 
   Future<bool> _noNetwork() async {
@@ -164,8 +198,18 @@ class AppState extends ChangeNotifier {
       userId ??= await secrets.read('user_id');
       return;
     }
-    final installation = (await secrets.read('installation_id'))!;
-    final r = await api.registerDevice(installation, lang);
+    var installation = (await secrets.read('installation_id'))!;
+    Map<String, dynamic> r;
+    try {
+      r = await api.registerDevice(installation, lang);
+    } on ApiException catch (e) {
+      if (e.status != 409) rethrow;
+      // This installation id is already registered but its secret is gone (data cleared):
+      // start a new guest identity instead of failing forever.
+      installation = const Uuid().v4().replaceAll('-', '');
+      await secrets.write('installation_id', installation);
+      r = await api.registerDevice(installation, lang);
+    }
     await secrets.write('device_id', r['device_id'] as String);
     await secrets.write('device_secret', r['device_secret'] as String);
     await secrets.write('user_id', r['user_id'] as String);
@@ -224,8 +268,9 @@ class AppState extends ChangeNotifier {
     if (n != api.baseUrl) {
       await _forgetDevice(); // a device registered on another server means nothing here
     }
-    api.baseUrl = n;
-    await db.set('server', n);
+    api.baseUrl = n.isEmpty ? defaultServer : n;
+    customServer = n.isNotEmpty && n != defaultServer;
+    await db.set('server', api.baseUrl);
     status = ConnStatus.checking;
     _failures = 0;
     notifyListeners();

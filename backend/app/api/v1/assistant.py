@@ -16,16 +16,20 @@ from app.ai_gateway.types import TextDelta
 from app.api.deps import CurrentPrincipal, DbSession
 from app.api.v1.gateway_dep import TransportFactory
 from app.api.v1.schemas import Page
+from app.core.config import get_settings
 from app.db.session import get_session_factory
 from app.models import Conversation, Message, Project, User
 from app.models.enums import MessageRole
 from app.services import assistant as svc
+from app.services.memlimit import MemoryRateLimiter
 from app.services.ratelimit import RateLimiter
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 
 def get_limiter() -> RateLimiter:
+    if not get_settings().redis_url:
+        return MemoryRateLimiter()  # type: ignore[return-value]  # same interface
     return RateLimiter()
 
 

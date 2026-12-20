@@ -14,7 +14,14 @@ autonome. Développement par phases ; rapports des phases [1](docs/PHASE1_REPORT
 | 5 | Assistant central et conversations (+ correction du mode hors ligne) | ✅ terminée |
 | 6–12 | Projets et fichiers, studios, Windows, Web, mise en production | à venir |
 
-## Démarrer
+## Utiliser l'app
+
+1. Téléchargez l'APK depuis la dernière [Release](https://github.com/ferfaouzi/Studio-/releases/latest) et installez-le.
+2. Ouvrez l'app, écrivez votre demande. Elle se connecte toute seule au serveur Cloud.
+
+Mise en ligne du serveur : voir [DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Démarrer (développement)
 
 Avec Docker :
 

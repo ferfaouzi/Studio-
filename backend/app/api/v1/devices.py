@@ -6,7 +6,9 @@ from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession
+from app.api.v1.assistant import Limiter
 from app.api.v1.schemas import DeviceRegisterIn, DeviceRegisterOut, DeviceTokenIn, MeOut, TokenOut
+from app.core.config import get_settings
 from app.core.security import create_access_token, hash_secret, new_device_secret, verify_secret
 from app.models import Device, Subscription, User
 from app.services import audit
@@ -22,7 +24,20 @@ GUEST_NOTICE = {
 
 
 @router.post("/register", response_model=DeviceRegisterOut, status_code=status.HTTP_201_CREATED)
-def register_device(body: DeviceRegisterIn, db: DbSession, request: Request) -> DeviceRegisterOut:
+def register_device(
+    body: DeviceRegisterIn, db: DbSession, request: Request, limiter: Limiter
+) -> DeviceRegisterOut:
+    s = get_settings()
+    ip = (s.client_ip_header and request.headers.get(s.client_ip_header)) or (
+        request.client.host if request.client else "unknown"
+    )
+    ok, retry = limiter.hit(f"register:{ip}", s.registrations_per_ip_hour, 3600)
+    if not ok:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many new devices from this network, try later",
+            headers={"Retry-After": str(retry)},
+        )
     existing = db.scalar(select(Device).where(Device.installation_id == body.installation_id))
     if existing is not None:
         # Re-registration would let anyone who guesses an installation id take it over.

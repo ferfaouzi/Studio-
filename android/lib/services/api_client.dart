@@ -44,6 +44,8 @@ class ApiClient {
 
   Future<Probe> probe() => probeServer(_http, baseUrl);
 
+  Future<String?> discover() => discoverServer(_http);
+
   Uri _u(String path, [Map<String, String>? q]) =>
       Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/api/v1$path')
           .replace(queryParameters: q);
@@ -77,7 +79,7 @@ class ApiClient {
         'installation_id': installationId,
         'platform': 'android',
         'locale': locale,
-        'app_version': '0.5.0',
+        'app_version': '0.6.0',
       }));
 
   Future<String> refreshToken(String deviceId, String secret) async {

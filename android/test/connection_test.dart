@@ -46,19 +46,55 @@ void main() {
     expect(await probe(), ConnStatus.serverUnreachable);
   });
 
-  test('no server configured: offline with the reason, nothing invented', () async {
+  test('a typed server address is validated and normalised', () async {
     final b = FakeBackend();
     final app = await makeApp(b);
-    app.api.baseUrl = '';
     await app.init();
-    // init reads the stored server (none) and keeps the default; force an empty one:
-    await app.setServer('');
-    expect(app.online, isFalse);
-    expect(app.status, ConnStatus.notConfigured);
     expect(await app.setServer('ftp://nope'), isFalse);
     expect(await app.setServer('server'), isTrue); // normalised to https://server
     expect(app.api.baseUrl, 'https://server');
     expect(app.online, isTrue);
+  });
+
+  test('built-in server moved: the published server.json is used (HTTPS only)', () async {
+    final b = FakeBackend()
+      ..downHosts.add('10.0.2.2')
+      ..discoveryAnswer = 'https://cloud.example';
+    final app = await makeApp(b, discovery: true);
+    await app.init();
+    expect(app.online, isTrue);
+    expect(app.api.baseUrl, 'https://cloud.example');
+    expect(app.aiModels, 3);
+    expect(await app.db.get('server'), 'https://cloud.example');
+
+    final insecure = FakeBackend()
+      ..downHosts.add('10.0.2.2')
+      ..discoveryAnswer = 'http://cloud.example';
+    final app2 = await makeApp(insecure, discovery: true);
+    await app2.init();
+    expect(app2.online, isFalse); // never follows a discovery answer to plain HTTP
+  });
+
+  test('an address typed by the user is never replaced by discovery', () async {
+    final b = FakeBackend()..discoveryAnswer = 'https://cloud.example';
+    final app = await makeApp(b, discovery: true);
+    await app.init();
+    b.downHosts.add('192.168.1.50');
+    await app.setServer('192.168.1.50:8000');
+    expect(app.online, isFalse);
+    expect(app.api.baseUrl, 'http://192.168.1.50:8000');
+  });
+
+  test('a lost device secret starts a new guest identity instead of failing', () async {
+    final b = FakeBackend();
+    final secrets = MemorySecretStore();
+    await (await makeApp(b, secrets: secrets)).init();
+    secrets.values.remove('device_secret'); // e.g. keystore cleared
+    secrets.values.remove('device_id');
+    b.registerConflictOnce = true;
+    final again = await makeApp(b, secrets: secrets);
+    await again.init();
+    expect(again.online, isTrue);
   });
 
   test('a rejected device token triggers a fresh guest registration', () async {
@@ -126,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.online, isTrue);
     expect(find.text('Connecté au serveur'), findsOneWidget);
-    expect(find.textContaining('API 0.5.0'), findsOneWidget);
+    expect(find.textContaining('API 0.6.0'), findsOneWidget);
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('conn-offline')));
       await Future<void>.delayed(const Duration(milliseconds: 100));

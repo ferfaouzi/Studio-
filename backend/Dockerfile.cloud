@@ -1,0 +1,14 @@
+# Single-machine cloud image (Fly.io): API + inline execution engine + SQLite on a volume.
+# Runs as root inside its own Firecracker micro-VM so the execution sandbox can create a
+# network namespace and drop every generated project to the unprivileged uid 65534.
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY . .
+RUN uv sync --frozen --no-dev && mkdir -p /data
+EXPOSE 8000
+# One process: SQLite and the in-process rate limiter are per machine.
+CMD ["sh", "-c", "mkdir -p /data/storage && .venv/bin/alembic upgrade head && exec .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips '*' --timeout-graceful-shutdown 20"]

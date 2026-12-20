@@ -77,7 +77,7 @@ def providers():
 
 @pytest.fixture
 def client(engine, db, redis_client, providers):
-    app = create_app()
+    app = create_app(bootstrap=False)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     app.dependency_overrides[get_session_factory] = lambda: factory
     app.dependency_overrides[get_limiter] = lambda: RateLimiter(redis_client)

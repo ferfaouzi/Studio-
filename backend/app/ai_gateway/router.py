@@ -98,6 +98,9 @@ class Gateway:
             ordered = list(
                 self.db.scalars(usable.order_by(AIProvider.priority, AIModel.display_name)).unique()
             )
+            default = get_settings().default_model
+            if default:  # the configured default first, the rest keep their order
+                ordered.sort(key=lambda m: m.model_key != default)
         if local_only:
             ordered = [m for m in ordered if m.provider.is_local]
         live = [m for m in ordered if not health.circuit_open(m.provider)]

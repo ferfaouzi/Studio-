@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -6,10 +8,19 @@ from app.core.config import get_settings
 from app.version import __version__
 
 
-def create_app() -> FastAPI:
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    from app.services.bootstrap import run_at_startup
+
+    run_at_startup()
+    yield
+
+
+def create_app(*, bootstrap: bool = True) -> FastAPI:
     s = get_settings()
     s.assert_production_safe()
     app = FastAPI(
+        lifespan=lifespan if bootstrap else None,
         title=s.app_name,
         version=__version__,
         openapi_url=f"{s.api_prefix}/openapi.json",

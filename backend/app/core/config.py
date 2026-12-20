@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
 
     database_url: str = "postgresql+psycopg://studio:studio@localhost:5432/studio"
+    # Empty = no Redis: rate limits and quotas are kept in process memory (one machine only).
     redis_url: str = "redis://localhost:6379/0"
 
     # Signing key for device/user JWTs. Must be overridden in production.
@@ -49,6 +50,20 @@ class Settings(BaseSettings):
     execution_inline: bool = False  # run tasks in-process instead of Celery (dev/tests)
     max_repair_attempts: int = Field(default=2, ge=0, le=5)
     cors_origins: list[str] = ["http://localhost:3000"]
+
+    # Cloud bootstrap: when set (as a server secret), an Anthropic provider is created or
+    # updated at startup and its models are discovered, so the app works with no admin step.
+    bootstrap_anthropic_api_key: SecretStr | None = None
+    # Models enabled by the bootstrap, in fallback order. The first is the default model.
+    bootstrap_models: list[str] = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
+    default_model: str | None = "claude-opus-5-5"  # tried first when the app names no model
+    # Ceiling on cloud AI requests per day for all guests together (protects the API budget
+    # of a public server). 0 = no ceiling.
+    global_daily_cloud_requests: int = Field(default=1000, ge=0)
+    registrations_per_ip_hour: int = Field(default=30, ge=1)
+    # Header holding the real client IP behind the platform's proxy (Fly.io: Fly-Client-IP).
+    # Only set it when the platform guarantees the header; otherwise clients could forge it.
+    client_ip_header: str | None = None
 
     def assert_production_safe(self) -> None:
         if self.environment != "production":

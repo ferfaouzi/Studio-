@@ -6,7 +6,7 @@ from sqlalchemy import func, select, text
 
 from app.api.deps import DbSession, require_admin
 from app.core.config import get_settings
-from app.models import AIProvider, Conversation, Device, Message, Project, UsageLog, User
+from app.models import AIModel, AIProvider, Conversation, Device, Message, Project, UsageLog, User
 from app.version import __version__
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -15,6 +15,8 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 def _check_redis() -> dict:
     import redis
 
+    if not get_settings().redis_url:
+        return {"status": "ok", "mode": "disabled (in-process limits)"}
     t = time.perf_counter()
     try:
         redis.Redis.from_url(get_settings().redis_url, socket_timeout=1).ping()
@@ -38,11 +40,18 @@ def health(db: DbSession, response: Response) -> dict:
         database = {"status": "error", "error": type(exc).__name__}
     checks = {"database": database, "redis": _check_redis()}
     ok = all(c["status"] == "ok" for c in checks.values())
+    # Not part of "ok": the server works without a model, but the app should say so.
+    models = db.scalar(
+        select(func.count(AIModel.id))
+        .join(AIProvider)
+        .where(AIModel.enabled.is_(True), AIProvider.enabled.is_(True))
+    )
     if not ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {
         "status": "ok" if ok else "degraded",
         "checks": checks,
+        "ai": {"models_available": models or 0},
         "version": __version__,
         "environment": get_settings().environment,
     }

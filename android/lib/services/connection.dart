@@ -20,11 +20,12 @@ enum ConnStatus {
 }
 
 class Probe {
-  Probe(this.status, {this.detail, this.latencyMs, this.version});
+  Probe(this.status, {this.detail, this.latencyMs, this.version, this.aiModels});
   final ConnStatus status;
   final String? detail;
   final int? latencyMs;
   final String? version;
+  final int? aiModels; // models the server can use; 0 = online but no AI configured
 }
 
 final _private = [
@@ -86,7 +87,11 @@ Future<Probe> probeServer(http.Client client, String baseUrl,
           .join(', ');
       return Probe(ConnStatus.serverDegraded, detail: bad, latencyMs: ms, version: version);
     }
-    return Probe(ConnStatus.online, latencyMs: ms, version: version);
+    final ai = data['ai'];
+    return Probe(ConnStatus.online,
+        latencyMs: ms,
+        version: version,
+        aiModels: ai is Map ? (ai['models_available'] as num?)?.toInt() : null);
   } on TimeoutException {
     return Probe(ConnStatus.serverUnreachable, detail: 'timeout');
   } on HandshakeException catch (e) {
@@ -95,5 +100,22 @@ Future<Probe> probeServer(http.Client client, String baseUrl,
     return Probe(ConnStatus.serverUnreachable, detail: e.osError?.message ?? e.message);
   } on http.ClientException catch (e) {
     return Probe(ConnStatus.serverUnreachable, detail: e.message);
+  }
+}
+
+/// Where the published app finds its server when the built-in address does not answer:
+/// a small JSON file attached to the latest GitHub release ({"url": "https://..."}).
+const discoveryUrl = String.fromEnvironment('STUDIO_DISCOVERY_URL',
+    defaultValue: 'https://github.com/ferfaouzi/Studio-/releases/latest/download/server.json');
+
+Future<String?> discoverServer(http.Client client, {String url = discoveryUrl}) async {
+  try {
+    final res = await client.get(Uri.parse(url)).timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) return null;
+    final d = jsonDecode(utf8.decode(res.bodyBytes));
+    final u = d is Map ? normaliseServer('${d['url'] ?? ''}') : null;
+    return u != null && u.startsWith('https://') ? u : null; // discovery only trusts HTTPS
+  } catch (_) {
+    return null;
   }
 }

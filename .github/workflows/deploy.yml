@@ -1,0 +1,133 @@
+name: deploy
+# Deploys the backend to Fly.io, tests it from the Internet, then builds the Android APK
+# pointing at it and publishes both in a GitHub Release.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   FLY_API_TOKEN      Fly.io deploy token (fly.io dashboard > Tokens, or `fly tokens create org`)
+#   ANTHROPIC_API_KEY  Claude API key (console.anthropic.com > API keys); stays on the server
+# Optional repository variable FLY_APP (default ai-studio-2027-tn) if that name is taken.
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "android/**", "scripts/smoke_cloud.sh", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create the release
+
+env:
+  FLY_APP: ${{ vars.FLY_APP || 'ai-studio-2027-tn' }}
+  FLY_REGION: cdg
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    outputs:
+      url: ${{ steps.url.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check required secrets
+        id: secrets
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          missing=""
+          [ -z "$FLY_API_TOKEN" ] && missing="$missing FLY_API_TOKEN"
+          [ -z "$ANTHROPIC_API_KEY" ] && missing="$missing ANTHROPIC_API_KEY"
+          if [ -n "$missing" ]; then
+            echo "### Déploiement impossible : secret(s) manquant(s) :$missing" >> "$GITHUB_STEP_SUMMARY"
+            echo "Ajoutez-les dans Settings > Secrets and variables > Actions." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::deployment skipped, missing secrets:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            # A manual run must fail loudly; a push just waits for the secrets.
+            [ "${{ github.event_name }}" = workflow_dispatch ] && exit 1
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Create the app and its volume (first run only)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if ! flyctl status --app "$FLY_APP" >/dev/null 2>&1; then
+            flyctl apps create "$FLY_APP" --org personal
+          fi
+          if [ "$(flyctl volumes list --app "$FLY_APP" --json | jq 'map(select(.name=="studio_data")) | length')" = "0" ]; then
+            flyctl volumes create studio_data --app "$FLY_APP" --region "$FLY_REGION" --size 1 --yes
+          fi
+      - name: Server secrets (generated once, never printed)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          have=$(flyctl secrets list --app "$FLY_APP" --json | jq -r '.[].name')
+          args=()
+          if ! grep -qx STUDIO_JWT_SECRET <<<"$have"; then
+            args+=("STUDIO_JWT_SECRET=$(openssl rand -hex 32)")
+          fi
+          if ! grep -qx STUDIO_ENCRYPTION_KEY <<<"$have"; then
+            # Never rotated by this workflow: it decrypts the stored provider keys.
+            args+=("STUDIO_ENCRYPTION_KEY=$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')")
+          fi
+          args+=("STUDIO_BOOTSTRAP_ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY")
+          flyctl secrets set --app "$FLY_APP" --stage "${args[@]}" >/dev/null
+      - name: Deploy
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy backend --config backend/fly.toml --app "$FLY_APP" --remote-only --ha=false --wait-timeout 300
+      - id: url
+        if: steps.secrets.outputs.ready == 'true'
+        run: echo "url=https://$FLY_APP.fly.dev" >> "$GITHUB_OUTPUT"
+      - name: Real tests from the Internet
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          echo "## Tests réels de ${{ steps.url.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+          scripts/smoke_cloud.sh "${{ steps.url.outputs.url }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  app:
+    needs: backend
+    if: needs.backend.outputs.url != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - run: flutter pub get
+        working-directory: android
+      - name: The app's own client against the cloud server
+        working-directory: android
+        env:
+          STUDIO_LIVE_URL: ${{ needs.backend.outputs.url }}
+        run: flutter test test/live_backend_test.dart -r expanded
+      - name: Build the APK for the cloud server
+        working-directory: android
+        run: flutter build apk --release --dart-define=STUDIO_SERVER_URL=${{ needs.backend.outputs.url }}
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ needs.backend.outputs.url }}
+        run: |
+          v=$(grep '^version:' android/pubspec.yaml | sed 's/version: *//; s/+.*//')
+          tag="v$v-build.${{ github.run_number }}"
+          cp android/build/app/outputs/flutter-apk/app-release.apk "ai-studio-$v.apk"
+          echo "{\"url\": \"$URL\", \"version\": \"$v\"}" > server.json
+          sha=$(sha256sum "ai-studio-$v.apk" | cut -d' ' -f1)
+          gh release create "$tag" "ai-studio-$v.apk" server.json --target "$GITHUB_SHA" \
+            --title "AI Studio $v" \
+            --notes "APK Android connecté à $URL. SHA-256 : \`$sha\`. Rapport des tests : voir l'exécution ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          echo "APK : ${{ github.server_url }}/${{ github.repository }}/releases/download/$tag/ai-studio-$v.apk" >> "$GITHUB_STEP_SUMMARY"

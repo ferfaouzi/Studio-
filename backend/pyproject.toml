@@ -1,6 +1,6 @@
 [project]
 name = "studio-backend"
-version = "0.5.0"
+version = "0.6.0"
 description = "ALL-IN-ONE AI STUDIO 2027 - backend (modular monolith)"
 requires-python = ">=3.12,<3.14"
 dependencies = [

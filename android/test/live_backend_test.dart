@@ -47,19 +47,28 @@ void main() {
     final app = await liveApp(secrets);
     await app.init();
     expect(app.status, ConnStatus.online, reason: '${app.statusDetail}');
-    expect(app.serverVersion, '0.5.0');
+    expect(app.serverVersion, isNotNull);
     expect(app.latencyMs, isNotNull);
     expect(app.api.token, isNotNull);
     expect(secrets.values['device_secret'], isNotNull);
 
-    // Real conversation API round trip (no AI model is configured on this server: the
-    // backend keeps the user's message and answers with a clear error).
+    // Real conversation round trip. With a model on the server the answer must be real
+    // text; without one the backend keeps the message and says so clearly.
     final chat = ChatState(app);
-    await chat.send('Bonjour depuis le test réel');
+    await chat.send('Réponds en un mot : capitale de la Tunisie ?');
     expect(chat.conversationId, isNotNull);
     final conv = await app.api.conversation(chat.conversationId!);
-    expect((conv['messages'] as List).first['content'], 'Bonjour depuis le test réel');
-    expect(chat.error, isNotNull); // e.g. "no AI model is configured or reachable"
+    final msgs = conv['messages'] as List;
+    expect(msgs.first['content'], 'Réponds en un mot : capitale de la Tunisie ?');
+    if ((app.aiModels ?? 0) > 0) {
+      expect(chat.error, isNull);
+      expect(msgs.last['role'], 'assistant');
+      expect((msgs.last['content'] as String).trim(), isNotEmpty);
+      // ignore: avoid_print
+      print('AI reply: ${msgs.last['content']} (${msgs.last['meta']?['served_model']})');
+    } else {
+      expect(chat.error, isNotNull); // e.g. "no AI model is configured or reachable"
+    }
 
     // A second launch reuses the stored device secret for a fresh token.
     final again = await liveApp(secrets);

@@ -31,12 +31,15 @@ class RateLimiter:
     def _day_key(user_id) -> str:
         return f"quota:cloud:{user_id}:{datetime.now(UTC):%Y%m%d}"
 
+    def cloud_used_today_all(self) -> int:
+        return self.cloud_used_today("all")
+
     def cloud_used_today(self, user_id) -> int:
         return int(self.r.get(self._day_key(user_id)) or 0)
 
     def add_cloud_use(self, user_id) -> None:
-        k = self._day_key(user_id)
         pipe = self.r.pipeline()
-        pipe.incr(k)
-        pipe.expire(k, 2 * 86400, nx=True)
+        for k in (self._day_key(user_id), self._day_key("all")):
+            pipe.incr(k)
+            pipe.expire(k, 2 * 86400, nx=True)
         pipe.execute()
