@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../state/chat_state.dart';
+import 'memory_screen.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -12,8 +13,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final server = TextEditingController(text: context.read<AppState>().api.baseUrl);
   List<dynamic> models = [];
+  bool _wasOnline = false;
 
   @override
   void initState() {
@@ -34,23 +35,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final chat = context.watch<ChatState>();
+    if (app.online && !_wasOnline) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadModels());
+    }
+    _wasOnline = app.online;
     return ListView(padding: const EdgeInsets.all(16), children: [
-      TextField(
-        key: const Key('server-url'),
-        controller: server,
-        keyboardType: TextInputType.url,
-        decoration: InputDecoration(labelText: context.t('server_url')),
-      ),
-      Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: TextButton(
-          onPressed: () async {
-            await app.setServer(server.text);
-            await _loadModels();
-          },
-          child: Text(context.t('save')),
-        ),
-      ),
+      const Card(child: ConnectionPanel()),
       ListTile(
         title: Text(context.t('language')),
         trailing: DropdownButton<String>(
@@ -60,6 +50,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             DropdownMenuItem(value: 'fr', child: Text('Français')),
             DropdownMenuItem(value: 'en', child: Text('English')),
             DropdownMenuItem(value: 'ar', child: Text('العربية')),
+            DropdownMenuItem(value: 'aeb', child: Text('تونسي')),
           ],
           onChanged: (v) => app.setLang(v!),
         ),
@@ -86,6 +77,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
       ),
       const Divider(),
+      ListTile(
+        key: const Key('open-memory'),
+        leading: const Icon(Icons.psychology_outlined),
+        title: Text(context.t('memory')),
+        subtitle: Text(context.t('memory_hint')),
+        enabled: app.online,
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => const MemoryScreen())),
+      ),
       ListTile(
         leading: const Icon(Icons.person_outline),
         title: Text(context.t('guest_mode')),

@@ -15,7 +15,7 @@ from app.execution.engine import PipelineRunner
 from app.execution.sandbox import LocalSandbox
 from tests.conftest import register
 from tests.fakes import FakeOpenAI
-from tests.test_assistant import add_provider, admin  # noqa: F401  (fixture)
+from tests.test_assistant import add_provider
 
 BROKEN = {
     "requirements.txt": "pytest==9.2.0\n",

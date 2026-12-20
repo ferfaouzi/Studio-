@@ -6,8 +6,11 @@ import anthropic
 
 from app.ai_gateway import errors
 from app.ai_gateway.types import (
+    ChatMessage,
     ChatRequest,
     ChatResult,
+    DocumentPart,
+    ImagePart,
     ModelInfo,
     StreamDone,
     StreamEvent,
@@ -25,6 +28,22 @@ _FALLBACK_MODELS = {
     "claude-sonnet-5-5",
 }
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+
+def _content(m: ChatMessage):
+    if not m.parts:
+        return m.content
+    blocks: list[dict] = []
+    for p in m.parts:
+        if isinstance(p, ImagePart):
+            src = {"type": "base64", "media_type": p.media_type, "data": p.data_b64}
+            blocks.append({"type": "image", "source": src})
+        elif isinstance(p, DocumentPart):
+            src = {"type": "base64", "media_type": p.media_type, "data": p.data_b64}
+            blocks.append({"type": "document", "source": src, "title": p.title[:200]})
+    if m.content:
+        blocks.append({"type": "text", "text": m.content})
+    return blocks
 
 
 def _supported(caps, name: str) -> bool:
@@ -109,7 +128,7 @@ class AnthropicAdapter:
         params: dict = {
             "model": req.model,
             "max_tokens": req.max_tokens,
-            "messages": [{"role": m.role, "content": m.content} for m in req.messages],
+            "messages": [{"role": m.role, "content": _content(m)} for m in req.messages],
         }
         if req.system:
             params["system"] = req.system

@@ -12,6 +12,15 @@ void main() {
     }
   });
 
+  test('Tunisian overrides some words and falls back to Arabic', () {
+    final ar = allStrings['ar']!.keys.toSet();
+    expect(ar.containsAll(allStrings['aeb']!.keys), isTrue);
+    expect(tr('aeb', 'send'), 'ابعث');
+    expect(tr('aeb', 'logs'), tr('ar', 'logs'));
+    expect(isRtl('aeb'), isTrue);
+    expect(localeFor('aeb').countryCode, 'TN');
+  });
+
   test('Arabic is right-to-left, others left-to-right', () {
     expect(isRtl('ar'), isTrue);
     expect(isRtl('fr'), isFalse);

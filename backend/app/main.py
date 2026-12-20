@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.version import __version__
 
 
 def create_app() -> FastAPI:
@@ -10,7 +11,7 @@ def create_app() -> FastAPI:
     s.assert_production_safe()
     app = FastAPI(
         title=s.app_name,
-        version="0.3.0",
+        version=__version__,
         openapi_url=f"{s.api_prefix}/openapi.json",
         docs_url=f"{s.api_prefix}/docs",
     )

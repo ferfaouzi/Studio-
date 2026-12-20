@@ -1,17 +1,9 @@
 import json
 
-import pytest
 from sqlalchemy import text
 
-from tests.conftest import make_admin, register
+from tests.conftest import register
 from tests.fakes import FakeAnthropic, FakeOpenAI
-
-
-@pytest.fixture
-def admin(client, engine):
-    a = register(client)
-    make_admin(engine, a["user_id"])
-    return a
 
 
 def add_provider(client, admin, providers, slug, fake, **extra):

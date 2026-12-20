@@ -49,6 +49,20 @@ class LocalDb {
   Future<void> upsertMessage(Map<String, Object?> m) =>
       db.insert('messages', m, conflictAlgorithm: ConflictAlgorithm.replace);
 
+  /// Replace the cached copy of a conversation (regenerate/edit can remove turns).
+  Future<void> replaceMessages(String conversationId, List<Map<String, Object?>> rows) =>
+      db.transaction((t) async {
+        await t.delete('messages', where: 'conversation_id = ?', whereArgs: [conversationId]);
+        for (final r in rows) {
+          await t.insert('messages', r, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      });
+
+  Future<void> deleteConversation(String id) => db.transaction((t) async {
+        await t.delete('messages', where: 'conversation_id = ?', whereArgs: [id]);
+        await t.delete('conversations', where: 'id = ?', whereArgs: [id]);
+      });
+
   Future<List<Map<String, Object?>>> messages(String conversationId) => db.query('messages',
       where: 'conversation_id = ?', whereArgs: [conversationId], orderBy: 'seq');
 

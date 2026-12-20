@@ -11,8 +11,11 @@ import httpx2 as httpx
 
 from app.ai_gateway import errors
 from app.ai_gateway.types import (
+    ChatMessage,
     ChatRequest,
     ChatResult,
+    DocumentPart,
+    ImagePart,
     ModelInfo,
     StreamDone,
     StreamEvent,
@@ -20,6 +23,26 @@ from app.ai_gateway.types import (
     Usage,
 )
 from app.models.enums import Capability as C
+
+
+def _content(m: ChatMessage):
+    """Images use the image_url data-URL form; PDFs are sent as their extracted text,
+    since the Chat Completions protocol has no portable document input."""
+    if not m.parts:
+        return m.content
+    docs = [p for p in m.parts if isinstance(p, DocumentPart)]
+    text = "".join(f"[Document: {d.title}]\n{d.text}\n[/Document]\n\n" for d in docs)
+    text += m.content
+    images = [p for p in m.parts if isinstance(p, ImagePart)]
+    if not images:
+        return text
+    blocks: list[dict] = [
+        {"type": "image_url", "image_url": {"url": f"data:{p.media_type};base64,{p.data_b64}"}}
+        for p in images
+    ]
+    if text:
+        blocks.append({"type": "text", "text": text})
+    return blocks
 
 
 class OpenAICompatAdapter:
@@ -93,7 +116,7 @@ class OpenAICompatAdapter:
 
     def _body(self, req: ChatRequest, stream: bool) -> dict:
         messages = [{"role": "system", "content": req.system}] if req.system else []
-        messages += [{"role": m.role, "content": m.content} for m in req.messages]
+        messages += [{"role": m.role, "content": _content(m)} for m in req.messages]
         body = {
             "model": req.model,
             "messages": messages,

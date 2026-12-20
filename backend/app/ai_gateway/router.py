@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.ai_gateway import errors, health
 from app.ai_gateway.cost import estimate_cost
@@ -59,6 +59,7 @@ class Gateway:
         model_id: uuid.UUID | None,
         capability: Capability = Capability.text,
         local_only: bool = False,
+        extra: frozenset[Capability] = frozenset(),
     ) -> list[AIModel]:
         usable = (
             select(AIModel)
@@ -71,6 +72,14 @@ class Gateway:
                 ProviderCapability.verified.is_(True),
             )
         )
+        for cap in sorted(extra - {capability}):  # every extra capability must be verified too
+            pc = aliased(ProviderCapability)
+            usable = usable.where(
+                select(pc.id)
+                .where(pc.model_id == AIModel.id, pc.capability == cap, pc.verified.is_(True))
+                .correlate(AIModel)
+                .exists()
+            )
         ordered: list[AIModel] = []
         if model_id is not None:
             m = self.db.scalar(usable.where(AIModel.id == model_id))
@@ -93,6 +102,9 @@ class Gateway:
             ordered = [m for m in ordered if m.provider.is_local]
         live = [m for m in ordered if not health.circuit_open(m.provider)]
         if not live:
+            if extra and not ordered:
+                need = ", ".join(sorted(c.value for c in extra))
+                raise errors.NoModelAvailable(f"no available model supports: {need}")
             raise errors.NoModelAvailable(
                 "no AI model is configured or reachable"
                 if not ordered
@@ -137,10 +149,11 @@ class Gateway:
         max_tokens: int = 16000,
         effort=None,
         local_only: bool = False,
+        requires: frozenset[Capability] = frozenset(),
     ) -> Served:
         last: errors.GatewayError | None = None
         attempts = 0
-        for model in self.candidates(model_id, local_only=local_only):
+        for model in self.candidates(model_id, local_only=local_only, extra=requires):
             provider = model.provider
             for n in range(self.max_attempts):
                 attempts += 1
@@ -182,6 +195,7 @@ class Gateway:
         max_tokens: int = 64000,
         effort=None,
         local_only: bool = False,
+        requires: frozenset[Capability] = frozenset(),
     ) -> Iterator[StreamEvent | Served]:
         """Yields TextDelta events, then a final Served.
 
@@ -190,7 +204,7 @@ class Gateway:
         """
         last: errors.GatewayError | None = None
         attempts = 0
-        for model in self.candidates(model_id, local_only=local_only):
+        for model in self.candidates(model_id, local_only=local_only, extra=requires):
             provider = model.provider
             for n in range(self.max_attempts):
                 attempts += 1

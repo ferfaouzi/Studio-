@@ -40,7 +40,7 @@ class StudioApp extends StatelessWidget {
           theme: studioTheme(dark: false),
           darkTheme: studioTheme(dark: true),
           themeMode: s.dark ? ThemeMode.dark : ThemeMode.light,
-          locale: Locale(s.lang),
+          locale: localeFor(s.lang),
           supportedLocales: supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: const HomeShell(),

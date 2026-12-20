@@ -106,3 +106,10 @@ def register(client, platform="android", locale="fr"):
 def make_admin(engine, user_id):
     with engine.begin() as c:
         c.execute(text("update users set is_admin = true where id = :i"), {"i": user_id})
+
+
+@pytest.fixture
+def admin(client, engine):
+    a = register(client)
+    make_admin(engine, a["user_id"])
+    return a

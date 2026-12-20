@@ -7,6 +7,7 @@ from sqlalchemy import func, select, text
 from app.api.deps import DbSession, require_admin
 from app.core.config import get_settings
 from app.models import AIProvider, Conversation, Device, Message, Project, UsageLog, User
+from app.version import __version__
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -42,7 +43,7 @@ def health(db: DbSession, response: Response) -> dict:
     return {
         "status": "ok" if ok else "degraded",
         "checks": checks,
-        "version": "0.3.0",
+        "version": __version__,
         "environment": get_settings().environment,
     }
 

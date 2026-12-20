@@ -8,9 +8,29 @@ Role = Literal["user", "assistant"]
 
 
 @dataclass(frozen=True)
+class ImagePart:
+    media_type: str  # image/png, image/jpeg, image/gif, image/webp
+    data_b64: str
+
+
+@dataclass(frozen=True)
+class DocumentPart:
+    """A PDF. Adapters with native PDF input send the bytes; others send the extracted text."""
+
+    media_type: str
+    data_b64: str
+    title: str
+    text: str  # extracted text, used by adapters without native PDF support
+
+
+Part = ImagePart | DocumentPart
+
+
+@dataclass(frozen=True)
 class ChatMessage:
     role: Role
     content: str
+    parts: tuple[Part, ...] = ()
 
 
 @dataclass(frozen=True)

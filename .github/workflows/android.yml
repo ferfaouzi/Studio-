@@ -1,9 +1,9 @@
 name: android
 on:
   push:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "backend/**", "scripts/live_backend.sh", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "backend/**", "scripts/live_backend.sh", ".github/workflows/android.yml"]
 
 jobs:
   build:
@@ -29,3 +29,50 @@ jobs:
         with:
           name: ai-studio-apk
           path: android/build/app/outputs/flutter-apk/app-release.apk
+
+  # The app's real client code against the real backend (PostgreSQL + Redis), including a
+  # server stop/restart to check offline drafts and automatic reconnection.
+  live:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: studio
+          POSTGRES_PASSWORD: studio
+          POSTGRES_DB: studio_live
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U studio" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+        working-directory: backend
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - run: flutter pub get
+        working-directory: android
+      - name: Start the real backend
+        env:
+          STUDIO_DATABASE_URL: postgresql+psycopg://studio:studio@localhost:5432/studio_live
+          STUDIO_REDIS_URL: redis://localhost:6379/0
+        run: |
+          nohup scripts/live_backend.sh /tmp/live_ctl 8765 > /tmp/live.log 2>&1 &
+          for i in $(seq 120); do [ "$(cat /tmp/live_ctl 2>/dev/null)" = ready ] && break; sleep 1; done
+          cat /tmp/live_ctl
+      - name: App against the real backend
+        working-directory: android
+        env:
+          STUDIO_LIVE_URL: http://127.0.0.1:8765
+          STUDIO_LIVE_CONTROL: /tmp/live_ctl
+        run: flutter test test/live_backend_test.dart -r expanded
+      - if: always()
+        run: echo quit > /tmp/live_ctl; cat /tmp/live.log | tail -50

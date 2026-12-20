@@ -5,65 +5,154 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/api_client.dart';
+import '../services/connection.dart';
 import '../services/local_db.dart';
+import '../services/picker.dart';
 import '../services/secrets.dart';
 
 enum Phase { starting, ready, failed }
 
 /// App-wide state: settings, guest identity, connectivity.
 class AppState extends ChangeNotifier {
-  AppState({required this.db, required this.secrets, required this.api, this.watchNetwork = true});
+  AppState({
+    required this.db,
+    required this.secrets,
+    required this.api,
+    this.watchNetwork = true,
+    this.pickFiles = pickWithSystemDialog,
+  });
 
   final LocalDb db;
   final SecretStore secrets;
   final ApiClient api;
   final bool watchNetwork;
+  final FilePickFn pickFiles;
 
   String lang = 'fr';
   bool dark = true;
-  bool online = false;
   Phase phase = Phase.starting;
-  String? lastError;
   String? userId;
-  Timer? _ping;
-  StreamSubscription? _conn;
 
-  static const defaultServer = 'http://10.0.2.2:8000'; // host machine from the emulator
+  // -- connection (every field below comes from a real check) --
+  ConnStatus status = ConnStatus.checking;
+  String? statusDetail;
+  int? latencyMs;
+  String? serverVersion;
+  DateTime? lastCheck;
+  bool forcedOffline = false;
+  int pendingDrafts = 0;
+  bool get online => status == ConnStatus.online;
+  String? get lastError => online ? null : statusDetail;
+
+  Timer? _timer;
+  StreamSubscription? _conn;
+  Future<void>? _inFlight;
+  int _failures = 0;
+
+  /// The emulator reaches the PC through 10.0.2.2; a real phone has no default server.
+  static const defaultServer = kDebugMode ? 'http://10.0.2.2:8000' : '';
+  static const _pingOnline = Duration(seconds: 20);
+
+  /// Retry delay after failures: 3 s, 6 s, 12 s, 24 s, then every 60 s.
+  static Duration backoff(int failures) =>
+      Duration(seconds: failures <= 0 ? 3 : (3 << (failures - 1)).clamp(3, 60));
 
   Future<void> init() async {
     lang = await db.get('lang') ?? 'fr';
     dark = (await db.get('dark') ?? '1') == '1';
+    forcedOffline = await db.get('forced_offline') == '1';
     api.baseUrl = await db.get('server') ?? defaultServer;
+    api.onNetworkError = () => unawaited(checkConnection());
     // First launch: a random installation id, generated on the device.
     var installation = await secrets.read('installation_id');
     if (installation == null) {
       installation = const Uuid().v4().replaceAll('-', '');
       await secrets.write('installation_id', installation);
     }
+    pendingDrafts = (await db.drafts()).length;
     phase = Phase.ready; // local features work even before the server answers
     notifyListeners();
-    await checkConnection();
     if (watchNetwork) {
-      _conn = Connectivity().onConnectivityChanged.listen((_) => checkConnection());
-      _ping = Timer.periodic(const Duration(seconds: 20), (_) => checkConnection());
+      _conn = Connectivity().onConnectivityChanged.listen((_) {
+        _failures = 0; // network changed: try again right away
+        unawaited(checkConnection());
+      });
+    }
+    await checkConnection();
+  }
+
+  /// Run the full check: network, server address, API health, guest device token.
+  /// Concurrent calls share one check. Never throws.
+  Future<void> checkConnection() => _inFlight ??= _check().whenComplete(() => _inFlight = null);
+
+  Future<void> _check() async {
+    final wasOnline = online;
+    Probe p;
+    if (forcedOffline) {
+      p = Probe(ConnStatus.forcedOffline);
+    } else if (watchNetwork && await _noNetwork()) {
+      p = Probe(ConnStatus.noInternet);
+    } else {
+      p = await api.probe();
+      if (p.status == ConnStatus.online) {
+        try {
+          await ensureDevice();
+        } on ApiException catch (e) {
+          // A stale token or a server reset: start over with a fresh registration.
+          if (e.status == 401 || e.status == 404) {
+            await _forgetDevice();
+            try {
+              await ensureDevice();
+            } catch (e2) {
+              p = Probe(ConnStatus.deviceError, detail: '$e2');
+            }
+          } else {
+            p = Probe(ConnStatus.deviceError, detail: e.message);
+          }
+        } catch (e) {
+          p = Probe(ConnStatus.deviceError, detail: '$e');
+        }
+      }
+    }
+    status = p.status;
+    statusDetail = p.detail;
+    latencyMs = p.latencyMs;
+    serverVersion = p.version ?? serverVersion;
+    lastCheck = DateTime.now();
+    _failures = online || forcedOffline ? 0 : _failures + 1;
+    notifyListeners();
+    if (online && (!wasOnline || pendingDrafts > 0)) unawaited(flushDrafts());
+    _schedule();
+  }
+
+  Future<bool> _noNetwork() async {
+    try {
+      final r = await Connectivity().checkConnectivity();
+      return r.every((c) => c == ConnectivityResult.none);
+    } catch (_) {
+      return false; // unknown: let the real server check decide
     }
   }
 
-  /// Online means the backend really answered its health check, not just "has Wi-Fi".
-  Future<void> checkConnection() async {
-    final ok = await api.health();
-    if (ok) {
-      try {
-        await ensureDevice();
-        lastError = null;
-      } catch (e) {
-        lastError = '$e';
-      }
-    }
-    if (ok != online) {
-      online = ok;
-      notifyListeners();
-      if (ok) unawaited(flushDrafts());
+  void _schedule() {
+    _timer?.cancel();
+    if (!watchNetwork || forcedOffline) return;
+    _timer = Timer(online ? _pingOnline : backoff(_failures), () => unawaited(checkConnection()));
+  }
+
+  /// The Online/Offline switch. Going online runs a real check; it never pretends.
+  Future<void> setForcedOffline(bool v) async {
+    forcedOffline = v;
+    await db.set('forced_offline', v ? '1' : '0');
+    _failures = 0;
+    await checkConnection();
+  }
+
+  Future<void> _forgetDevice() async {
+    api.token = null;
+    userId = null;
+    for (final k in ['device_id', 'device_secret', 'user_id']) {
+      await secrets.delete(k);
     }
   }
 
@@ -88,16 +177,32 @@ class AppState extends ChangeNotifier {
   final _draftSenders = <Future<void> Function(String? conversationId, String text)>[];
   void onDraftFlush(Future<void> Function(String?, String) sender) => _draftSenders.add(sender);
 
+  bool _flushing = false;
+
   Future<void> flushDrafts() async {
-    if (_draftSenders.isEmpty) return;
-    for (final d in await db.drafts()) {
-      try {
-        await _draftSenders.first(d['conversation_id'] as String?, d['text'] as String);
-        await db.deleteDraft(d['id'] as int);
-      } catch (_) {
-        return; // keep it for the next reconnection
+    if (_draftSenders.isEmpty || _flushing) return;
+    _flushing = true;
+    try {
+      for (final d in await db.drafts()) {
+        if (!online) break;
+        try {
+          await _draftSenders.first(d['conversation_id'] as String?, d['text'] as String);
+          await db.deleteDraft(d['id'] as int);
+        } catch (_) {
+          break; // keep it for the next reconnection
+        }
       }
+    } finally {
+      _flushing = false;
+      pendingDrafts = (await db.drafts()).length;
+      notifyListeners();
     }
+  }
+
+  Future<void> addDraft(String? conversationId, String text) async {
+    await db.addDraft(conversationId, text);
+    pendingDrafts = (await db.drafts()).length;
+    notifyListeners();
   }
 
   Future<void> setLang(String v) async {
@@ -112,18 +217,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setServer(String url) async {
-    api.baseUrl = url.trim();
-    api.token = null;
-    await db.set('server', api.baseUrl);
-    online = false;
+  /// Returns false when the address cannot be parsed.
+  Future<bool> setServer(String url) async {
+    final n = url.trim().isEmpty ? '' : normaliseServer(url);
+    if (n == null) return false;
+    if (n != api.baseUrl) {
+      await _forgetDevice(); // a device registered on another server means nothing here
+    }
+    api.baseUrl = n;
+    await db.set('server', n);
+    status = ConnStatus.checking;
+    _failures = 0;
     notifyListeners();
     await checkConnection();
+    return true;
   }
 
   @override
   void dispose() {
-    _ping?.cancel();
+    _timer?.cancel();
     _conn?.cancel();
     super.dispose();
   }

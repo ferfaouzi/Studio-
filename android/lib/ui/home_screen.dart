@@ -71,9 +71,16 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!app.online)
           Card(
             child: ListTile(
+              key: const Key('offline-card'),
               leading: const Icon(Icons.cloud_off),
-              title: Text(context.t('offline')),
-              subtitle: Text(app.lastError ?? context.t('unavailable_offline')),
+              title: Text(statusText(context, app.status)),
+              subtitle: Text(app.statusDetail ?? context.t('unavailable_offline')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => const SafeArea(child: ConnectionPanel()),
+              ),
             ),
           ),
         const SizedBox(height: 8),

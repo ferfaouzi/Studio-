@@ -1,6 +1,6 @@
 [project]
 name = "studio-backend"
-version = "0.3.0"
+version = "0.5.0"
 description = "ALL-IN-ONE AI STUDIO 2027 - backend (modular monolith)"
 requires-python = ">=3.12,<3.14"
 dependencies = [
@@ -17,6 +17,8 @@ dependencies = [
   "anthropic==2.23.0",
   "httpx2==2.18.1",
   "celery[redis]==5.7.0",
+  "pypdf==7.4.2",
+  "python-multipart==0.0.37",
 ]
 
 [dependency-groups]

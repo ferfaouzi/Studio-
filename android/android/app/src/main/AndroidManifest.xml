@@ -1,10 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Needed to reach the backend. Release builds only allow HTTPS (no cleartext). -->
+    <!-- Needed to reach the backend. Cleartext HTTP is enabled at the OS level so a backend on
+         the local network (a PC on the same Wi-Fi) works; the app itself refuses http:// to any
+         public address (see lib/services/connection.dart), which must use HTTPS. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="AI Studio"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

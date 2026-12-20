@@ -1,6 +1,7 @@
 import uuid
 
 from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text, Uuid
+from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, JSONType, Timestamps, UUIDPk
@@ -51,6 +52,10 @@ class Message(UUIDPk, Timestamps, Base):
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     meta: Mapped[dict] = mapped_column(JSONType, default=dict, nullable=False)
+    # False for turns replaced by "regenerate" or "edit": kept for history, not sent to models.
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=sa_true(), nullable=False
+    )
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
 

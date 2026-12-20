@@ -38,6 +38,11 @@ class Settings(BaseSettings):
         "(Arabic, Tunisian Arabic, French or English). Be accurate; say when you are unsure."
     )
     assistant_history_messages: int = 40
+    # Token budget for the history sent to the model (estimated; oldest turns are dropped).
+    assistant_context_tokens: int = Field(default=150_000, ge=2_000)
+    max_upload_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
+    max_attachments_per_message: int = Field(default=10, ge=1, le=50)
+    max_extracted_chars: int = Field(default=400_000, ge=1_000)
 
     storage_root: str = "./storage_data"
     sandbox_backend: str = Field(default="auto", pattern="^(auto|local|docker)$")
