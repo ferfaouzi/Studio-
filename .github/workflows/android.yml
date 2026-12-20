@@ -1,9 +1,9 @@
 name: android
 on:
   push:
-    paths: ["android/**", "backend/**", "scripts/live_backend.sh", ".github/workflows/android.yml"]
+    paths: ["android/**", "backend/**", "scripts/live_backend.sh", "scripts/make_test_gguf.py", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", "backend/**", "scripts/live_backend.sh", ".github/workflows/android.yml"]
+    paths: ["android/**", "backend/**", "scripts/live_backend.sh", "scripts/make_test_gguf.py", ".github/workflows/android.yml"]
 
 jobs:
   build:
@@ -23,7 +23,13 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze
+      - name: Tiny random-weight GGUF for the real llama.cpp pipeline test
+        run: |
+          python3 -m venv /tmp/gg && /tmp/gg/bin/pip install -q gguf numpy
+          /tmp/gg/bin/python ../scripts/make_test_gguf.py /tmp/tiny.gguf
       - run: flutter test
+        env:
+          STUDIO_TEST_GGUF: /tmp/tiny.gguf
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v7
         with:

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import 'assistant_screen.dart';
 import 'home_screen.dart';
+import 'local_ai_screen.dart';
 import 'projects_screen.dart';
 import 'settings_screen.dart';
 import 'tasks_screen.dart';
@@ -14,6 +15,7 @@ import 'widgets.dart';
 const studios = <(String, IconData, int?)>[
   ('home', Icons.home, null),
   ('assistant', Icons.chat_bubble_outline, null),
+  ('local_ai', Icons.memory, null),
   ('App Builder', Icons.build_circle_outlined, 7),
   ('Coding Studio', Icons.code, 7),
   ('Image Studio', Icons.image_outlined, 8),
@@ -55,31 +57,46 @@ class _HomeShellState extends State<HomeShell> {
         actions: const [OnlineBadge()],
       ),
       drawer: Drawer(
-        child: ListView(children: [
-          DrawerHeader(
-            child: Align(
-              alignment: AlignmentDirectional.bottomStart,
-              child: Text('ALL-IN-ONE AI STUDIO 2027',
-                  style: Theme.of(context).textTheme.titleMedium),
+        child: ListView(
+          children: [
+            DrawerHeader(
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: Text(
+                  'ALL-IN-ONE AI STUDIO 2027',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ),
-          ),
-          for (final (name, icon, phase) in studios)
-            ListTile(
-              leading: Icon(icon),
-              title: Text(context.t(name)),
-              enabled: phase == null,
-              trailing: phase == null
-                  ? null
-                  : Text('${context.t('coming_soon')} · phase $phase',
-                      style: Theme.of(context).textTheme.labelSmall),
-              onTap: phase == null
-                  ? () {
-                      Navigator.pop(context);
-                      go(tabs.contains(name) ? name : 'home');
-                    }
-                  : null,
-            ),
-        ]),
+            for (final (name, icon, phase) in studios)
+              ListTile(
+                leading: Icon(icon),
+                title: Text(context.t(name)),
+                enabled: phase == null,
+                trailing: phase == null
+                    ? null
+                    : Text(
+                        '${context.t('coming_soon')} · phase $phase',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                onTap: phase == null
+                    ? () {
+                        Navigator.pop(context);
+                        if (name == 'local_ai') {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LocalAiScreen(),
+                            ),
+                          );
+                          return;
+                        }
+                        go(tabs.contains(name) ? name : 'home');
+                      }
+                    : null,
+              ),
+          ],
+        ),
       ),
       body: context.watch<AppState>().phase == Phase.starting
           ? const Center(child: CircularProgressIndicator())
@@ -88,14 +105,26 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: index,
         onDestinationSelected: (i) => setState(() => index = i),
         destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), label: context.t('home')),
           NavigationDestination(
-              icon: const Icon(Icons.chat_bubble_outline), label: context.t('assistant')),
+            icon: const Icon(Icons.home_outlined),
+            label: context.t('home'),
+          ),
           NavigationDestination(
-              icon: const Icon(Icons.folder_outlined), label: context.t('projects')),
-          NavigationDestination(icon: const Icon(Icons.bolt_outlined), label: context.t('tasks')),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: context.t('assistant'),
+          ),
           NavigationDestination(
-              icon: const Icon(Icons.settings_outlined), label: context.t('settings')),
+            icon: const Icon(Icons.folder_outlined),
+            label: context.t('projects'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.bolt_outlined),
+            label: context.t('tasks'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.settings_outlined),
+            label: context.t('settings'),
+          ),
         ],
       ),
     );

@@ -38,3 +38,14 @@ STUDIO_DATABASE_URL=... STUDIO_REDIS_URL=... ../scripts/live_backend.sh /tmp/liv
 STUDIO_LIVE_URL=http://127.0.0.1:8765 STUDIO_LIVE_CONTROL=/tmp/live_ctl \
   flutter test test/live_backend_test.dart
 ```
+
+## IA locale hors ligne (0.7.0)
+
+Menu ☰ → « IA locale (hors ligne) » ou la carte sur l'accueil. L'app lit la RAM, le
+stockage et les cœurs du téléphone, recommande un modèle Qwen2.5-Coder GGUF, le
+télécharge une fois depuis Hugging Face (reprise possible, SHA-256 vérifié avec
+l'empreinte publiée par Hugging Face), puis le fait tourner avec llama.cpp
+(`llamadart`) sans Internet ni clé. Code : `lib/local_ai/`. Tests :
+`test/local_ai/` ; le test natif utilise un GGUF à poids aléatoires créé par
+`scripts/make_test_gguf.py` (`STUDIO_TEST_GGUF=/tmp/tiny.gguf flutter test`).
+Voir `docs/AUDIT_USINE_LOGICIELLE.md`.

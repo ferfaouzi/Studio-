@@ -1,0 +1,3 @@
+tags:
+  native:
+    description: Runs the real llama.cpp runtime; needs STUDIO_TEST_GGUF.

@@ -4,7 +4,12 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-const supportedLocales = [Locale('fr'), Locale('en'), Locale('ar'), Locale('ar', 'TN')];
+const supportedLocales = [
+  Locale('fr'),
+  Locale('en'),
+  Locale('ar'),
+  Locale('ar', 'TN'),
+];
 
 const Map<String, Map<String, String>> _strings = {
   'fr': {
@@ -43,8 +48,7 @@ const Map<String, Map<String, String>> _strings = {
     'theme_dark': 'Thème sombre',
     'save': 'Enregistrer',
     'guest_mode': 'Mode invité',
-    'guest_notice':
-        'Mode invité : vos données locales peuvent être perdues si vous désinstallez l’application sans sauvegarde.',
+    'guest_notice': 'Mode invité : vos données locales peuvent être perdues si vous désinstallez l’application sans sauvegarde.',
     'offline_queued': 'Hors ligne : votre message est gardé en brouillon.',
     'unavailable_offline': 'Indisponible hors ligne',
     'coming_soon': 'Bientôt',
@@ -94,14 +98,39 @@ const Map<String, Map<String, String>> _strings = {
     'conn_checking': 'Vérification…',
     'conn_online': 'Connecté au serveur',
     'conn_forcedOffline': 'Mode hors ligne choisi',
-    'conn_notConfigured': 'Aucun serveur configuré : saisissez l’adresse du backend',
+    'conn_notConfigured':
+        'Aucun serveur configuré : saisissez l’adresse du backend',
     'conn_noInternet': 'Pas de réseau sur le téléphone',
-    'conn_insecureBlocked': 'Adresse publique en HTTP refusée : utilisez https://',
+    'conn_insecureBlocked':
+        'Adresse publique en HTTP refusée : utilisez https://',
     'conn_serverUnreachable': 'Serveur injoignable',
     'conn_tlsError': 'Certificat HTTPS invalide',
     'conn_notOurServer': 'Ce serveur n’est pas un backend AI Studio',
     'conn_serverDegraded': 'Serveur joint, mais en panne',
-    'conn_deviceError': 'Serveur joint, mais l’appareil n’a pas pu s’enregistrer',
+    'conn_deviceError':
+        'Serveur joint, mais l’appareil n’a pas pu s’enregistrer',
+    'local_ai': 'IA locale (hors ligne)',
+    'local_ai_sub': 'Modèles de code sur le téléphone, sans Internet ni clé',
+    'device': 'Cet appareil',
+    'ram': 'RAM',
+    'storage_free': 'Stockage libre',
+    'cores': 'Cœurs CPU',
+    'recommended': 'Recommandé',
+    'resume': 'Reprendre',
+    'pause': 'Pause',
+    'verifying': 'Vérification SHA-256…',
+    'load': 'Charger',
+    'unload': 'Décharger',
+    'loaded': 'Chargé',
+    'too_big_ram': 'RAM insuffisante',
+    'too_big_storage': 'Stockage insuffisant',
+    'local_hint': 'Demandez du code, hors ligne…',
+    'no_model_loaded':
+        'Téléchargez puis chargez un modèle pour discuter hors ligne.',
+    'model_loading': 'Chargement du modèle…',
+    'download_once': 'Téléchargement unique par Internet, ensuite tout fonctionne hors ligne.',
+    'tokens_per_s': 'morceaux/s',
+    'clear': 'Effacer',
   },
   'en': {
     'app': 'AI Studio',
@@ -139,8 +168,7 @@ const Map<String, Map<String, String>> _strings = {
     'theme_dark': 'Dark theme',
     'save': 'Save',
     'guest_mode': 'Guest mode',
-    'guest_notice':
-        'Guest mode: local data can be lost if you uninstall the app without a backup.',
+    'guest_notice': 'Guest mode: local data can be lost if you uninstall the app without a backup.',
     'offline_queued': 'Offline: your message is kept as a draft.',
     'unavailable_offline': 'Unavailable offline',
     'coming_soon': 'Coming soon',
@@ -175,7 +203,8 @@ const Map<String, Map<String, String>> _strings = {
     'delete_confirm': 'Permanently delete this conversation?',
     'export': 'Export (copy as Markdown)',
     'exported': 'Conversation copied as Markdown',
-    'context_dropped': 'The oldest messages were not sent to the model (context limit).',
+    'context_dropped':
+        'The oldest messages were not sent to the model (context limit).',
     'online_only': 'Available online only',
     'connection': 'Server connection',
     'test_now': 'Test now',
@@ -198,6 +227,28 @@ const Map<String, Map<String, String>> _strings = {
     'conn_notOurServer': 'This server is not an AI Studio backend',
     'conn_serverDegraded': 'Server reached, but failing',
     'conn_deviceError': 'Server reached, but the device could not register',
+    'local_ai': 'Local AI (offline)',
+    'local_ai_sub': 'Coding models on the phone, no Internet or key',
+    'device': 'This device',
+    'ram': 'RAM',
+    'storage_free': 'Free storage',
+    'cores': 'CPU cores',
+    'recommended': 'Recommended',
+    'resume': 'Resume',
+    'pause': 'Pause',
+    'verifying': 'Checking SHA-256…',
+    'load': 'Load',
+    'unload': 'Unload',
+    'loaded': 'Loaded',
+    'too_big_ram': 'Not enough RAM',
+    'too_big_storage': 'Not enough storage',
+    'local_hint': 'Ask for code, offline…',
+    'no_model_loaded': 'Download then load a model to chat offline.',
+    'model_loading': 'Loading model…',
+    'download_once':
+        'Downloaded once over the Internet, then everything works offline.',
+    'tokens_per_s': 'pieces/s',
+    'clear': 'Clear',
   },
   'ar': {
     'app': 'استوديو الذكاء',
@@ -235,8 +286,7 @@ const Map<String, Map<String, String>> _strings = {
     'theme_dark': 'الوضع الداكن',
     'save': 'حفظ',
     'guest_mode': 'وضع الضيف',
-    'guest_notice':
-        'وضع الضيف: قد تُفقد بياناتك المحلية عند إلغاء تثبيت التطبيق دون نسخة احتياطية.',
+    'guest_notice': 'وضع الضيف: قد تُفقد بياناتك المحلية عند إلغاء تثبيت التطبيق دون نسخة احتياطية.',
     'offline_queued': 'غير متصل: تم حفظ رسالتك كمسودة.',
     'unavailable_offline': 'غير متاح دون اتصال',
     'coming_soon': 'قريبًا',
@@ -294,6 +344,28 @@ const Map<String, Map<String, String>> _strings = {
     'conn_notOurServer': 'هذا الخادم ليس خادم AI Studio',
     'conn_serverDegraded': 'تم الوصول إلى الخادم لكنه معطّل',
     'conn_deviceError': 'تم الوصول إلى الخادم لكن تعذر تسجيل الجهاز',
+    'local_ai': 'ذكاء اصطناعي محلي (دون إنترنت)',
+    'local_ai_sub': 'نماذج برمجة على الهاتف، دون إنترنت أو مفتاح',
+    'device': 'هذا الجهاز',
+    'ram': 'الذاكرة',
+    'storage_free': 'المساحة الحرة',
+    'cores': 'أنوية المعالج',
+    'recommended': 'موصى به',
+    'resume': 'استئناف',
+    'pause': 'إيقاف مؤقت',
+    'verifying': 'التحقق من SHA-256…',
+    'load': 'تحميل',
+    'unload': 'إلغاء التحميل',
+    'loaded': 'محمّل',
+    'too_big_ram': 'ذاكرة غير كافية',
+    'too_big_storage': 'مساحة غير كافية',
+    'local_hint': 'اطلب شيفرة، دون إنترنت…',
+    'no_model_loaded': 'نزّل نموذجًا ثم حمّله للمحادثة دون إنترنت.',
+    'model_loading': 'جارٍ تحميل النموذج…',
+    'download_once':
+        'يُنزَّل مرة واحدة عبر الإنترنت، ثم يعمل كل شيء دون إنترنت.',
+    'tokens_per_s': 'قطعة/ث',
+    'clear': 'مسح',
   },
   'aeb': {
     'app': 'ستوديو الذكاء',
@@ -355,7 +427,8 @@ String tr(String lang, String key) =>
 bool isRtl(String lang) => lang == 'ar' || lang == 'aeb';
 
 /// Locale given to Flutter: Tunisian uses Arabic (Tunisia) for system widgets.
-Locale localeFor(String lang) => lang == 'aeb' ? const Locale('ar', 'TN') : Locale(lang);
+Locale localeFor(String lang) =>
+    lang == 'aeb' ? const Locale('ar', 'TN') : Locale(lang);
 
 /// All keys must exist in every language (checked by a unit test).
 Map<String, Map<String, String>> get allStrings => _strings;

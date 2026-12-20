@@ -79,7 +79,7 @@ class ApiClient {
         'installation_id': installationId,
         'platform': 'android',
         'locale': locale,
-        'app_version': '0.6.0',
+        'app_version': '0.7.0',
       }));
 
   Future<String> refreshToken(String deviceId, String secret) async {

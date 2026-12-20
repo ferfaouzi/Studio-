@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../state/chat_state.dart';
+import 'local_ai_screen.dart';
 import 'widgets.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -63,18 +64,36 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: InputDecoration(
             hintText: context.t('prompt_hint'),
             suffixIcon: IconButton(
-                key: const Key('home-send'), icon: const Icon(Icons.send), onPressed: _submit),
+              key: const Key('home-send'),
+              icon: const Icon(Icons.send),
+              onPressed: _submit,
+            ),
           ),
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            key: const Key('local-ai-card'),
+            leading: const Icon(Icons.memory),
+            title: Text(context.t('local_ai')),
+            subtitle: Text(context.t('local_ai_sub')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const LocalAiScreen()),
+            ),
+          ),
+        ),
         if (!app.online)
           Card(
             child: ListTile(
               key: const Key('offline-card'),
               leading: const Icon(Icons.cloud_off),
               title: Text(statusText(context, app.status)),
-              subtitle: Text(app.statusDetail ?? context.t('unavailable_offline')),
+              subtitle: Text(
+                app.statusDetail ?? context.t('unavailable_offline'),
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => showModalBottomSheet<void>(
                 context: context,
@@ -84,9 +103,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         const SizedBox(height: 8),
-        Text(context.t('recent_projects'), style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          context.t('recent_projects'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         if (projects.isEmpty)
-          Padding(padding: const EdgeInsets.all(12), child: Text(context.t('no_projects')))
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(context.t('no_projects')),
+          )
         else
           for (final p in projects.take(5))
             Card(
